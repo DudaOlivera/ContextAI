@@ -1,26 +1,23 @@
-from fastapi import FastAPI, Depends
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from models import ChatHistory, Document, DocumentChunk
 from sqlalchemy.orm import Session
-from models import ChatHistory, Document
 
 from database import Base, engine, get_db
-from models import ChatHistory, Document
+from llm_service import LLMUnavailableError, ask_llm
+from models import ChatHistory, Document, DocumentChunk
 from schemas import AskRequest, AskResponse, DocumentRequest
-from llm_service import ask_llm
 
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
-    title="IA Flow API",
-    description="API de atendimento com IA e base de conhecimento em PostgreSQL",
-    version="1.0.0"
+    title="ContextAI",
+    description="API de perguntas e respostas sobre documentos, com Ollama e PostgreSQL",
+    version="1.1.0",
 )
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -28,97 +25,83 @@ app.add_middleware(
 
 @app.get("/")
 def home():
-    return {
-        "message": "Mini IA com PostgreSQL rodando!"
-    }
+    return {"message": "ContextAI rodando!"}
 
 
 @app.post("/ask", response_model=AskResponse)
 def ask(request: AskRequest, db: Session = Depends(get_db)):
     documents = db.query(Document).all()
-
-    context = "\n\n".join([
-        f"Arquivo: {doc.filename}\nConteúdo:\n{doc.content}"
-        for doc in documents
-    ])
-
-    answer = ask_llm(
-        question=request.question,
-        context=context
+    context = "\n\n".join(
+        f"Arquivo: {doc.filename}\nConteúdo:\n{doc.content}" for doc in documents
     )
 
-    chat = ChatHistory(
-        question=request.question,
-        answer=answer
-    )
+    try:
+        answer = ask_llm(question=request.question, context=context)
+    except LLMUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
 
+    chat = ChatHistory(question=request.question, answer=answer)
     db.add(chat)
     db.commit()
     db.refresh(chat)
-
     return chat
 
 
 @app.get("/history", response_model=list[AskResponse])
 def get_history(db: Session = Depends(get_db)):
-    history = db.query(ChatHistory).order_by(ChatHistory.id.desc()).all()
-    return history
+    return db.query(ChatHistory).order_by(ChatHistory.id.desc()).all()
+
 
 @app.post("/documents")
-def create_document(
-    request: DocumentRequest,
-    db: Session = Depends(get_db)
-):
-    doc = Document(
-        filename=request.filename,
-        content=request.content
-    )
-
+def create_document(request: DocumentRequest, db: Session = Depends(get_db)):
+    doc = Document(filename=request.filename, content=request.content)
     db.add(doc)
     db.commit()
+    return {"message": "Documento salvo", "id": doc.id}
 
-    return {"message": "Documento salvo"}
 
-def split_text_into_chunks(text: str, max_chars: int = 300):
+def split_text_into_chunks(text: str, max_chars: int = 300) -> list[str]:
+    """Agrupa parágrafos em chunks de até max_chars caracteres.
+
+    Parágrafos maiores que max_chars são cortados em pedaços de tamanho fixo.
+    """
     chunks = []
+    current = ""
 
-    paragraphs = text.split("\n\n")
+    for paragraph in text.split("\n\n"):
+        paragraph = paragraph.strip()
+        if not paragraph:
+            continue
 
-    current_chunk = ""
+        pieces = [
+            paragraph[i : i + max_chars] for i in range(0, len(paragraph), max_chars)
+        ]
+        for piece in pieces:
+            if current and len(current) + len(piece) + 2 > max_chars:
+                chunks.append(current)
+                current = piece
+            else:
+                current = f"{current}\n\n{piece}" if current else piece
 
-    for paragraph in paragraphs:
-        if len(current_chunk) + len(paragraph) <= max_chars:
-            current_chunk += paragraph + "\n\n"
-        else:
-            chunks.append(current_chunk.strip())
-            current_chunk = paragraph + "\n\n"
-
-    if current_chunk.strip():
-        chunks.append(current_chunk.strip())
-
+    if current:
+        chunks.append(current)
     return chunks
+
+
 @app.post("/documents/chunk")
 def create_chunks(db: Session = Depends(get_db)):
-    documents = db.query(Document).all()
+    # Recria todos os chunks, evitando duplicatas ao chamar a rota mais de uma vez.
+    db.query(DocumentChunk).delete()
 
     total_chunks = 0
-
-    for doc in documents:
-        chunks = split_text_into_chunks(doc.content)
-
-        for chunk in chunks:
-            document_chunk = DocumentChunk(
-                document_id=doc.id,
-                filename=doc.filename,
-                chunk_text=chunk
+    for doc in db.query(Document).all():
+        for chunk in split_text_into_chunks(doc.content or ""):
+            db.add(
+                DocumentChunk(
+                    document_id=doc.id, filename=doc.filename, chunk_text=chunk
+                )
             )
-
-            db.add(document_chunk)
             total_chunks += 1
 
     db.commit()
-
-    return {
-        "message": "Chunks criados com sucesso",
-        "total_chunks": total_chunks
-    }
+    return {"message": "Chunks criados com sucesso", "total_chunks": total_chunks}
