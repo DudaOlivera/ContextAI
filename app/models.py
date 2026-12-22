@@ -3,7 +3,7 @@ from datetime import datetime
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text
 
-from database import Base
+from app.database import Base
 
 # Dimensão dos vetores do nomic-embed-text. Se trocar o modelo de embedding, ajuste aqui.
 EMBEDDING_DIM = 768

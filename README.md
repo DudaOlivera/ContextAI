@@ -43,7 +43,7 @@ ollama pull nomic-embed-text
 cp .env.example .env
 docker compose up -d db
 pip install -r requirements.txt
-uvicorn main:app --reload
+uvicorn app.main:app --reload
 ```
 
 ### Opção 2: tudo no Docker
@@ -122,13 +122,15 @@ pytest
 ## Estrutura
 
 ```
-main.py          rotas da API
-llm_service.py   integração com o Ollama (respostas e embeddings)
-text_utils.py    chunking e leitura de .txt e .pdf
-models.py        tabelas do banco
-schemas.py       modelos de entrada e saída
-database.py      conexão com o PostgreSQL
-tests/           testes com pytest
+app/
+  main.py          rotas da API
+  llm_service.py   integração com o Ollama (respostas e embeddings)
+  text_utils.py    chunking e leitura de .txt e .pdf
+  models.py        tabelas do banco
+  schemas.py       modelos de entrada e saída
+  database.py      conexão com o PostgreSQL
+tests/             testes com pytest
+docker-compose.yml, Dockerfile
 ```
 
 ## Limitações

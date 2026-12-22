@@ -1,5 +1,5 @@
-import main
-from llm_service import LLMUnavailableError
+from app import main
+from app.llm_service import LLMUnavailableError
 
 
 def add_doc(client, filename, content):

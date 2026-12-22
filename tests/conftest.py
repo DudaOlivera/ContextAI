@@ -61,8 +61,8 @@ def _database():
 def client(_database, monkeypatch):
     from fastapi.testclient import TestClient
 
-    import main
-    from database import Base, engine
+    from app import main
+    from app.database import Base, engine
 
     monkeypatch.setattr(main, "embed_texts", fake_embed)
     monkeypatch.setattr(

@@ -1,6 +1,6 @@
 import pytest
 
-from text_utils import extract_text, split_text_into_chunks
+from app.text_utils import extract_text, split_text_into_chunks
 
 
 def test_junta_paragrafos_pequenos_em_um_chunk():

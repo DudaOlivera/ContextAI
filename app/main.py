@@ -6,11 +6,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from database import Base, engine, get_db
-from llm_service import LLMUnavailableError, ask_llm, embed_texts
-from models import ChatHistory, Document, DocumentChunk
-from schemas import AskRequest, AskResponse, AskResult, DocumentRequest
-from text_utils import extract_text, split_text_into_chunks
+from app.database import Base, engine, get_db
+from app.llm_service import LLMUnavailableError, ask_llm, embed_texts
+from app.models import ChatHistory, Document, DocumentChunk
+from app.schemas import AskRequest, AskResponse, AskResult, DocumentRequest
+from app.text_utils import extract_text, split_text_into_chunks
 
 TOP_K = int(os.getenv("TOP_K", "3"))
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
