@@ -1,6 +1,12 @@
-from sqlalchemy import Column, Integer, Text, DateTime, String
 from datetime import datetime
+
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text
+
 from database import Base
+
+# Dimensão dos vetores do nomic-embed-text. Se trocar o modelo de embedding, ajuste aqui.
+EMBEDDING_DIM = 768
 
 
 class ChatHistory(Base):
@@ -11,6 +17,7 @@ class ChatHistory(Base):
     answer = Column(Text, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
+
 class Document(Base):
     __tablename__ = "documents"
 
@@ -19,11 +26,15 @@ class Document(Base):
     content = Column(Text)
     created_at = Column(DateTime, default=datetime.utcnow)
 
+
 class DocumentChunk(Base):
     __tablename__ = "document_chunks"
 
     id = Column(Integer, primary_key=True, index=True)
-    document_id = Column(Integer, nullable=False)
+    document_id = Column(
+        Integer, ForeignKey("documents.id", ondelete="CASCADE"), nullable=False
+    )
     filename = Column(String, nullable=False)
     chunk_text = Column(Text, nullable=False)
+    embedding = Column(Vector(EMBEDDING_DIM), nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)

@@ -1,18 +1,25 @@
-from pydantic import BaseModel
 from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict
+
 
 class AskRequest(BaseModel):
     question: str
 
 
 class AskResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     question: str
     answer: str
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+
+class AskResult(AskResponse):
+    """Resposta do /ask, com os trechos usados como contexto."""
+
+    sources: list[str] = []
 
 
 class DocumentRequest(BaseModel):

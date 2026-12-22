@@ -2,5 +2,8 @@ fastapi
 uvicorn
 sqlalchemy
 psycopg2-binary
+pgvector
 python-dotenv
+python-multipart
+pypdf
 ollama
